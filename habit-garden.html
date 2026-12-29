@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Habit garden</title>
+<meta name="claude:search" content="A monthly habit tracker with a calendar view of the whole month. Tap a day to check off habits, edit the habit list, and see streaks, a weekly flower row and per-habit bars. A rose taupe garden look where a flower blooms for each perfect day.">
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;700&family=Playfair+Display:wght@600&display=swap" rel="stylesheet">
+<style>
+/* layout: stats, month calendar, day checklist, graphs */
+:root{--bg:#d5e0de;--card:#f5f9f8;--ink:#274341;--mute:#516664;--accent:#88a9a5;--soft:#e4ecea;--line:#c1d2cf;--on:#0e2725;--num:#3f6c68;color-scheme:light;--d:'Quicksand',system-ui,sans-serif;--b:'Quicksand',system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;font-weight:500;background:var(--bg);color:var(--ink);font:15px/1.4 var(--b)}
+main{max-width:520px;margin:auto;padding:20px 16px 40px;display:flex;flex-direction:column;gap:14px}
+h1,h2{font-family:var(--d);margin:0;font-weight:700}h1{font-size:26px;text-align:center}h2{font-size:18px;margin-bottom:10px}
+button,input{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:2px solid var(--num);outline-offset:2px}
+header{display:flex;justify-content:space-between;align-items:center}
+header button{width:40px;height:40px;border-radius:50%;background:var(--card);font-size:20px}
+section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats section{padding:12px 4px}.stats b{display:block;font:700 24px var(--d);color:var(--num);font-variant-numeric:tabular-nums}.stats span,small{color:var(--mute);font-size:12px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:8px 2px;text-align:center}.garden .cal{margin-top:12px}.garden>small{display:block;margin-top:13px}.cal .wd{font-size:11px;font-weight:700;color:var(--mute);padding-bottom:4px}
+.garden{border-radius:180px 180px 20px 20px;padding:64px 12px 16px;text-align:center}
+.cal button{height:52px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;font-size:11px;border:2px solid transparent;border-radius:12px}
+.cal button.sel{border-color:var(--ink)}.cal button:disabled{opacity:.4;cursor:default}
+.cal svg{width:30px;height:30px}
+.row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.row .chk{width:28px;height:28px;border-radius:9px;border:2px solid var(--num);flex:none}
+.row .chk[aria-pressed="true"]{background:var(--accent);color:var(--on)}
+.row input{flex:1;min-width:0;border:0;background:none}
+.row .x{color:var(--mute);width:28px}
+form{display:flex;gap:8px;margin-top:10px}form input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+form button{background:var(--accent);color:var(--on);border-radius:10px;padding:0 16px;font-weight:700}
+svg{width:100%;height:auto;display:block}svg text{fill:var(--mute);font-size:10px}
+.bar{margin-bottom:10px}.bar div{display:flex;justify-content:space-between;gap:8px}.bar p{height:10px;border-radius:5px;background:var(--soft);margin:4px 0 0;overflow:hidden}.bar p i{display:block;height:100%;background:var(--accent)}
+#note{text-align:center;color:var(--mute);font-size:12px;min-height:17px}
+#plant{text-align:center;color:var(--mute);font-size:13px;margin-bottom:8px}#plant svg{width:44px;height:44px;margin:auto}
+header span{width:40px}#month{font:600 36px 'Playfair Display',serif;color:var(--ink);line-height:1.2;margin:-14px 0 -2px}
+nav{display:flex;gap:6px;background:var(--soft);border-radius:999px;padding:4px}nav button{flex:1;padding:8px;border-radius:999px;font-weight:700}nav button[aria-pressed="true"]{background:var(--card)}
+#tracker,#mine{display:flex;flex-direction:column;gap:14px}[hidden]{display:none!important}
+#scene{position:relative;height:500px;border-radius:180px 180px 20px 20px;overflow:hidden;background:#e3eef2;border:1px solid var(--line)}
+#world::after{content:'';position:absolute;left:-10%;right:-10%;bottom:0;height:62%;border-radius:50% 50% 0 0/22% 22% 0 0;background:#c5d1a8}
+.sun{position:absolute;z-index:2;left:50%;top:34px;width:44px;height:44px;margin-left:-22px;border-radius:50%;background:#f7dfa0}
+#scene.winter{background:#dfe6ee}#scene.winter #world::after{background:#dde3da}
+#scene.spring{background:#e1eff4}#scene.spring #world::after{background:#c3d8a6}
+#scene.summer{background:#d5ebf0}#scene.summer #world::after{background:#b3c98b}
+#scene.fall{background:#f4e4d6}#scene.fall #world::after{background:#d9bd91}
+.flake{position:absolute;z-index:3;top:-10px;width:7px;height:7px;border-radius:50%;pointer-events:none;animation:drift linear infinite}
+.winter .flake{background:#fff;box-shadow:0 0 2px #9fb0c4}.spring .flake{background:#f0b9c8;border-radius:60% 0}.fall .flake{background:#c2794a;width:10px;height:7px;border-radius:60% 0}.summer .flake{display:none}
+@keyframes drift{to{transform:translate(30px,440px) rotate(280deg)}}
+@media(prefers-reduced-motion:reduce){.flake{display:none}}
+#memory .go{width:100%;margin-top:10px;background:var(--soft);border-radius:999px;padding:9px;font-weight:700}#all{display:flex;flex-direction:column;gap:10px}#all h2{margin-top:6px}.back{align-self:center;background:var(--card);border-radius:999px;padding:8px 18px;font-weight:700}
+.months{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.mini{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;background:var(--card);border:1px solid var(--line);border-radius:36px 36px 12px 12px;padding:10px 8px}.mini.now{border:2px solid var(--ink)}.mini b{display:block;margin-bottom:6px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:3px 2px;justify-items:center;align-content:start;min-height:45px}.days i{width:6px;height:6px;border-radius:50%;background:#dcc4c7}.days i.full{background:#a86f55}
+#years{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}#years button{padding:6px 18px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-weight:700}#years button[aria-pressed="true"]{background:var(--accent);color:var(--on)}.yr{display:block;font:700 12px var(--d);letter-spacing:3px;color:var(--mute)}#gall{display:flex;flex-direction:column;gap:10px}#gall[hidden]{display:none}#decor{position:absolute;inset:0;pointer-events:none;transition:filter .8s}#scene[class] #world::after,#scene #world::after{display:none}#scene.night #decor{filter:brightness(.58) saturate(1.35)}.ask{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;padding:0 0 10px}.ask button{padding:7px 12px;border-radius:999px;background:var(--soft);font-size:13px;font-weight:700}.ask button.no{background:none;color:var(--mute)}.garden{touch-action:pan-y;user-select:none;-webkit-user-select:none}#memory b{display:block;margin-bottom:4px}#memory p{margin:2px 0;color:var(--mute);font-size:14px}
+#scene{transition:background .8s}#scene.night{background:#453f60}#scene.night #world::after{background:#56665a}#scene.night .plant path[stroke="#77875a"]{stroke:#b5c98c}#scene.night .plant ellipse[fill="#8a9a6b"]{fill:#c5d69f}#scene.night .plant circle[fill="#9aa878"]{fill:#d8e6b6}#scene.night .sun{background:#f4f1e4;box-shadow:inset -12px -4px 0 #cfc9d8}
+#pan{position:absolute;inset:0;z-index:1;overflow:hidden;touch-action:pan-y;cursor:grab}#world{position:relative;width:100%;height:100%}#plots{position:absolute;inset:0;z-index:1}
+.plant{filter:drop-shadow(0 3px 2px rgba(40,50,30,.25));position:absolute;width:64px;height:88px;margin:-88px 0 0 -32px;touch-action:none;cursor:grab;transform-origin:50% 100%}
+.plant svg{width:64px;height:88px;overflow:visible}.sway{animation:sway 1s ease-in-out}@keyframes sway{25%{transform:rotate(9deg)}60%{transform:rotate(-7deg)}}
+#fly{position:absolute;z-index:2;left:18%;top:22%;width:34px;height:28px;transition:left 1.2s ease-in-out,top 1.2s ease-in-out}#fly svg{animation:flap .5s ease-in-out infinite alternate}@keyframes flap{to{transform:scaleX(.55)}}
+.drop{position:absolute;z-index:3;width:6px;height:10px;border-radius:50%;background:#7fa9c4;animation:fall .9s ease-in forwards}@keyframes fall{from{transform:translateY(0)}to{transform:translateY(300px);opacity:0}}
+#water{background:var(--accent);color:var(--on);border-radius:999px;padding:11px;font-weight:700}#about{text-align:center;font-size:13px;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){#fly,#fly svg,.sway,.drop{animation:none;transition:none}.drop{display:none}}
+#upnext p{height:10px;border-radius:5px;background:var(--soft);margin:8px 0 0;overflow:hidden}#upnext i{display:block;height:100%;background:var(--accent)}
+.row .rep{font-size:11px;background:var(--soft);border-radius:8px;padding:3px 7px;white-space:nowrap;flex:none;color:var(--mute)}
+.dows{display:flex;justify-content:space-between;padding:0 0 10px}.dows button{width:34px;height:34px;border-radius:50%;background:var(--soft)}.dows button[aria-pressed="true"]{background:var(--accent);color:var(--on);font-weight:700}
+#custom{width:100%;padding:4px 0 0;flex-wrap:wrap;row-gap:8px}#rate{display:flex;align-items:center;gap:8px;width:100%;color:var(--mute)}#rate[hidden]{display:none}form #rate input{flex:none;width:72px;text-align:center}#rate select{flex:1;padding:8px;border:1px solid var(--line);border-radius:10px}#rate.on input,#rate.on select{border:2px solid var(--num);color:var(--ink);font-weight:700}#custom[hidden]{display:none}form #custom button{padding:0}form{flex-wrap:wrap}form input{flex-basis:100%}form select{flex:1;padding:8px;border:1px solid var(--line);border-radius:10px}form button{padding:8px 20px}.cal button.fut{opacity:.45}
+</style></head><body><main>
+<nav><button id="tab-t">Tracker</button><button id="tab-g">My garden</button></nav>
+<div id="tracker">
+<header><button id="prev" aria-label="All months">‹</button><h1 id="title"></h1><span></span></header><div id="all" hidden></div>
+<div class="stats"><section><b id="pct">0%</b><span>month so far</span></section><section><b id="streak">0</b><span>day streak</span></section><section><b id="perfect">0</b><span>flowers</span></section></div>
+<section class="garden"><div id="month"></div><div class="cal" id="cal"></div><small>Your plant grows with every task and blooms when you finish them all.</small></section>
+<section><h2 id="dayname"></h2><div id="plant"></div><div id="list"></div><form id="add"><input id="new" placeholder="Add a habit" maxlength="40"><select id="when" aria-label="Repeats"><option value="once">Once</option><option value="daily">Every day</option><option value="week">Every week</option><option value="custom">Custom</option></select><button>Add</button><div class="dows" id="custom" role="group" aria-label="Repeat on" hidden></div><div id="rate" hidden><span>Or every</span><input id="num" type="number" inputmode="numeric" min="1" max="365" value="2" aria-label="How many"><select id="unit" aria-label="Days, weeks or months"><option value="day">days</option><option value="week">weeks</option><option value="month">months</option></select></div></form></section>
+<section><h2 id="weekname">This week</h2><div id="chart"></div></section>
+<section><h2>By habit</h2><div id="bars"></div></section>
+</div>
+<div id="mine" hidden><h1>My garden</h1><section id="upnext"></section><div id="scene"><button class="sun" id="sun" aria-label="Switch day and night"></button><button id="fly" aria-label="Butterfly"><svg viewBox="0 0 30 24"><g fill="#cf9293"><ellipse cx="9" cy="8" rx="8" ry="7"/><ellipse cx="21" cy="8" rx="8" ry="7"/><ellipse cx="10" cy="17" rx="6" ry="5"/><ellipse cx="20" cy="17" rx="6" ry="5"/></g><path d="M15 4v18" stroke="#5a2e2a" stroke-width="2" stroke-linecap="round"/></svg></button><div id="pan"><div id="world"><div id="plots"></div></div></div></div><section id="memory" hidden></section>
+<button id="water">Water my garden</button><div id="about" aria-live="polite">Tap a flower to see its memories. Drag it to move it.</div></div>
+<div id="note">Loading your tracker…</div>
+</main>
+<script>
+const $=i=>document.getElementById(i),pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=new Date();today.setHours(0,0,0,0);
+let off=0;const LOOP=2.2,wrap=(v,n)=>((v%n)+n)%n,loop=()=>(document.getElementById('scene').clientWidth||356)*LOOP;
+let view=new Date(today.getFullYear(),today.getMonth(),1),sel=new Date(today),ready=false,db=null,base='';
+let S={habits:[],days:{}};
+// latte flower colors
+// one dusty colour per weekday, Sunday first
+const P=[['#9a7f86','#bda6a2','#8d9590']];
+let pick=0;
+const flower=c=>`<svg viewBox="0 0 30 30" aria-hidden="true"><g fill="${c}"><circle cx="15" cy="7" r="6"/><circle cx="23" cy="13" r="6"/><circle cx="20" cy="22" r="6"/><circle cx="10" cy="22" r="6"/><circle cx="7" cy="13" r="6"/></g><circle cx="15" cy="15" r="5" fill="#f7dfa0"/></svg>`;
+// one more leaf and a taller stem per task, then a bud just before blooming
+function sprout(k,total){
+ const top=25-19*(k/total);let g=`<path d="M15 29V${top}" stroke="#77875a" stroke-width="2.5" stroke-linecap="round" fill="none"/>`;
+ for(let i=0;i<k;i++){const y=28-(28-top)*((i+.6)/k),x=i%2?1:-1;g+=`<ellipse cx="${15+x*5}" cy="${y-1}" rx="5" ry="2.6" fill="#9aa878" transform="rotate(${x*-25} ${15+x*5} ${y-1})"/>`}
+ if(k===total-1&&total>1)g+=`<circle cx="15" cy="${top}" r="4.5" fill="#cf9293"/>`;
+ return `<svg viewBox="0 0 30 30" aria-hidden="true">${g}</svg>`;
+}
+// a different flower for each month, January first
+const ring=(n,rx,ry,dist,fill,turn=0)=>Array.from({length:n},(_,i)=>`<ellipse cx="15" cy="${15-dist}" rx="${rx}" ry="${ry}" fill="${fill}" transform="rotate(${turn+i*360/n} 15 15)"/>`).join('');
+const dot=(r,fill,x=15,y=15)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
+const MONTHS=[
+['Camellia',ring(6,6,6.5,6,'#c96f7c')+ring(5,3.5,4,3,'#dc8d97',36)+dot(2.5,'#f1d488')],
+['Rose',dot(12,'#b85c6b')+'<g fill="none" stroke="#f0c3c9" stroke-width="1.6" stroke-linecap="round"><path d="M7 14q2-8 11-6q7 3 4 10q-4 7-11 3q-4-4 0-8q4-4 8 0q2 4-2 6q-4 1-4-3"/></g>'],
+['Daffodil',ring(6,4.5,8,6,'#efd27a')+dot(5.5,'#e0a04f')+dot(2.5,'#b9703a')],
+['Cherry blossom',ring(5,5.5,7,6,'#efb9c6')+ring(5,.8,3.5,3,'#c96f86',36)+dot(2.5,'#f1d488')],
+['Peony',ring(8,5,6,7,'#d99aa8')+ring(6,4.5,5,4,'#e8b4bf',30)+ring(5,3,3.5,2,'#f3ced5')],
+['Lavender','<path d="M15 29V9" stroke="#8a9a6b" stroke-width="2"/>'+[[15,4],[11,8],[19,8],[12,13],[18,13],[11,18],[19,18],[15,10],[15,16]].map(p=>dot(3.3,'#9b84b8',p[0],p[1])).join('')],
+['Sunflower',ring(14,2.4,6.5,8,'#e3ac3f')+dot(6.5,'#6f4a35')+dot(3,'#8c6248')],
+['Hibiscus',ring(5,6.5,7.5,6,'#d9735f')+dot(3.5,'#9c3f45')+'<path d="M15 15l8-9" stroke="#f1d488" stroke-width="1.8"/>'+dot(2,'#f1d488',23,6)],
+['Aster',ring(18,1.4,6,7,'#8f87b8')+dot(4.5,'#e3ac3f')],
+['Marigold',ring(12,3.5,4.5,8,'#d9822f')+ring(10,3,4,5,'#e89c3c',18)+ring(7,2.5,3,2,'#f0b44f')],
+['Chrysanthemum',ring(16,1.8,7,7,'#b9785a')+ring(12,1.8,5,4.5,'#d09a78',15)+dot(2.5,'#e8c39e')],
+['Poinsettia',ring(6,3.8,7.5,6.5,'#a8434a')+ring(5,2.5,4.5,3.5,'#c25a5f',36)+dot(1.8,'#e3ac3f',13,14)+dot(1.8,'#e3ac3f',17,14)+dot(1.8,'#e3ac3f',15,17)]];
+// a flower is earned when 85% of the month's days are perfect
+const GOAL=85;
+let unlocked=[];
+function progress(ym){
+ const [y,m]=ym.split('-').map(Number),len=new Date(y,m,0).getDate();let c=0;
+ for(let i=1;i<=len;i++)if(ratio(new Date(y,m-1,i))===1)c++;
+ return {c,need:Math.ceil(len*GOAL/100),name:MONTHS[m-1][0]};
+}
+// only re-judged when that month's check-ins change, so editing the habit list later keeps earned flowers
+function judge(ym){
+ const t=progress(ym),had=unlocked.includes(ym),has=t.c>=t.need;
+ if(had===has)return;
+ unlocked=has?[...unlocked,ym].sort():unlocked.filter(x=>x!==ym);
+ S.unlocked=unlocked;save('unlocked',{months:unlocked});
+}
+function drawGarden(){
+ const on=location.hash==='#my-garden';
+ $('mine').hidden=!on;$('tracker').hidden=on;
+ $('tab-g').setAttribute('aria-pressed',on);$('tab-t').setAttribute('aria-pressed',!on);
+ const ym=key(today).slice(0,7),t=progress(ym),got=unlocked.includes(ym),month=today.toLocaleString('en-US',{month:'long'});
+ $('upnext').innerHTML=(got?`<b>${month}'s ${t.name.toLowerCase()} is in your garden!</b>`:`<b>${month}: ${t.name}</b><br><small>${t.need-t.c} more perfect ${t.need-t.c===1?'day':'days'} to unlock (${t.c} of ${t.need})</small>`)+`<p><i style="width:${got?100:Math.min(100,t.c/t.need*100)}%"></i></p>`;
+ const box=$('plots');box.textContent='';
+ const items=unlocked.map(u=>({id:u,m:+u.slice(5)-1,y:+u.slice(0,4),bloom:true}));
+ if(!got)items.push({id:ym,m:today.getMonth(),y:today.getFullYear(),bloom:false,f:Math.min(1,t.c/t.need)});
+ $('about').textContent='Swipe to stroll, your garden goes on forever. Tap a flower to see its memories.';
+ items.forEach((it,i)=>{
+  const name=MONTHS[it.m][0],when=new Date(it.y,it.m,1).toLocaleString('en-US',{month:'long',year:'numeric'});
+  const top=it.bloom?22:76-44*it.f;
+  const head=it.bloom?`<g transform="translate(5 0) scale(1.8)">${MONTHS[it.m][1]}</g>`:`<circle cx="32" cy="${top}" r="6" fill="#9aa878"/>`;
+  const b=el('button','plant');b.setAttribute('aria-label',name+', '+(it.id==='preview'?'preview':when));
+  b.innerHTML=`<svg viewBox="0 0 64 88" aria-hidden="true"><path d="M32 86V${top}" stroke="#77875a" stroke-width="4" stroke-linecap="round"/><ellipse cx="22" cy="72" rx="11" ry="5" fill="#8a9a6b" transform="rotate(25 22 72)"/><ellipse cx="42" cy="66" rx="11" ry="5" fill="#8a9a6b" transform="rotate(-25 42 66)"/>${head}</svg>`;
+  let [x,y]=spots[it.id]||[[50,72],[24,66],[76,66],[36,88],[64,88],[14,84],[86,84],[50,96],[22,98],[78,98],[10,66],[90,66]][i%12];
+  drag(b,x,y,(nx,ny)=>{x=nx;y=ny;spots[it.id]=[nx,ny];saveGarden()});
+  b.onclick=()=>{if(b.moved)return;sway(b);const f=$('fly');f.style.left=Math.max(3,Math.min(88,b.offsetLeft/$('pan').clientWidth*100+4))+'%';f.style.top=(y-30)+'%';
+   memory(it,name)};
+  box.append(b);
+ });
+}
+// what happened in the month a flower belongs to
+function memory(it,name){
+ const card=$('memory');card.hidden=false;card.textContent='';
+ const open=()=>{
+  const b=el('button','go','Open '+new Date(it.y,it.m,1).toLocaleString('en-US',{month:'long'})+' calendar');
+  b.onclick=()=>{view=new Date(it.y,it.m,1);sel=it.y===today.getFullYear()&&it.m===today.getMonth()?new Date(today):new Date(view);location.hash='tracker';showAll(false);draw();drawGarden();scrollTo(0,0)};
+  card.append(b);
+ };
+ const line=x=>card.append(el('p','',x));
+ if(it.id==='preview'){card.append(el('b','',name+' memories'));line('Nothing to remember yet, this one is only a preview.');open();return}
+ const len=new Date(it.y,it.m+1,0).getDate(),count={};let perfect=0,run=0,best=0;
+ for(let i=1;i<=len;i++){
+  const d=new Date(it.y,it.m,i),k=key(d);
+  if(ratio(d)===1){perfect++;best=Math.max(best,++run)}else run=0;
+  onDay(k).forEach(h=>{if((S.days[k]||[]).includes(h.id))count[h.name]=(count[h.name]||0)+1});
+ }
+ const top=Object.entries(count).sort((a,b)=>b[1]-a[1])[0],days=n=>n+(n===1?' day':' days');
+ card.append(el('b','',new Date(it.y,it.m,1).toLocaleString('en-US',{month:'long',year:'numeric'})+(it.bloom?' memories':' so far')));
+ line('Perfect days: '+perfect+' of '+len);line('Best streak: '+days(best));
+ line(top?'Top habit: '+top[0]+' ('+days(top[1])+')':'No check-ins saved for this month.');
+ open();
+}
+const saveGarden=()=>{S.spots=spots;save('garden',{spots})};
+// place an item and let it be dragged around the grass
+function drag(b,x,y,drop){
+ const place=()=>{const W=loop();b.style.left=(x/100*W-off)+'px';b.style.top=y+'%';b.style.zIndex=Math.round(y)};b.place=place;place();
+ let from=null;
+ b.onpointerdown=e=>{from=[e.clientX,e.clientY,x,y];b.moved=false;b.setPointerCapture(e.pointerId)};
+ b.onpointermove=e=>{if(!from)return;const r=$('plots').getBoundingClientRect(),dx=e.clientX-from[0],dy=e.clientY-from[1];if(Math.hypot(dx,dy)>6)b.moved=true;if(!b.moved)return;x=from[2]+dx/loop()*100;y=Math.max(55,Math.min(99,from[3]+dy/r.height*100));place()};
+ b.onpointerup=()=>{from=null;if(b.moved&&ready)drop(x,y)};
+ b.onpointercancel=()=>{from=null};
+}
+let spots={};
+function sway(e){e.classList.remove('sway');void e.offsetWidth;e.classList.add('sway')}
+// a habit can repeat daily, on chosen weekdays (dows) or happen once (date)
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const sched=(h,k)=>(!h.date||h.date===k)&&(!h.dows||h.dows.includes(new Date(k+'T00:00').getDay()))&&(!h.from||k>=h.from)&&(!h.until||k<=h.until)&&onInterval(h,k)&&!(h.skip||[]).includes(k);
+// custom frequency: every n days, weeks or months, counted from the start date
+const interval=h=>h.monthly?{n:1,u:'month'}:typeof h.every==='number'?{n:h.every,u:'day'}:h.every;
+function onInterval(h,k){
+ const e=interval(h);if(!e)return true;
+ const a=new Date(h.from+'T00:00'),d=new Date(k+'T00:00');
+ if(e.u!=='month')return Math.round((d-a)/864e5)%(e.n*(e.u==='week'?7:1))===0;
+ const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
+ return ((d.getFullYear()-a.getFullYear())*12+d.getMonth()-a.getMonth())%e.n===0&&d.getDate()===Math.min(a.getDate(),last);
+}
+const onDay=k=>S.habits.filter(h=>sched(h,k));
+const done=k=>onDay(k).filter(h=>(S.days[k]||[]).includes(h.id)).length;
+const ratio=d=>{const k=key(d),n=onDay(k).length;return n?done(k)/n:0};
+const repeats=h=>h.date?'Once':interval(h)?'Every '+(interval(h).n>1?interval(h).n+' '+interval(h).u+'s':interval(h).u):!h.dows||h.dows.length===7?'Daily':'Every '+h.dows.map(i=>DOW[i]).join(', ');
+let openRow=null,delRow=null;
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+let chain=Promise.resolve();
+function save(name,data){
+ if(!db){try{localStorage.setItem('habits-fresh',JSON.stringify(S))}catch(e){}return}
+ chain=chain.then(()=>db.doc(base+name).set(data)).then(()=>$('note').textContent='Saved',()=>$('note').textContent='Couldn’t save. Check your connection and tap again.');
+}
+const saveHabits=()=>save('habits',{list:S.habits});
+function saveDay(k){const m=k.slice(0,7);judge(m);const days={};for(const d in S.days)if(d.startsWith(m))days[d]=S.days[d];save('m-'+m,{days})}
+function goTo(y,m){view=new Date(y,m,1);sel=view.getFullYear()===today.getFullYear()&&view.getMonth()===today.getMonth()?new Date(today):new Date(view);showAll(false);draw()}
+// every month of every year, with a dot for each perfect day
+function showAll(on){
+ const box=$('all');box.hidden=!on;box.textContent='';
+ [...$('tracker').children].forEach(c=>{if(c!==box)c.style.display=on?'none':''});
+ if(!on)return;
+ const back=el('button','back','Back to '+view.toLocaleString('en-US',{month:'long'}));back.onclick=()=>showAll(false);box.append(back);
+ const now=today.getFullYear();
+ [...new Set([now,now+1,view.getFullYear(),...unlocked.map(u=>+u.slice(0,4))])].sort().forEach(y=>{
+  box.append(el('h2','',y));const grid=el('div','months');
+  for(let m=0;m<12;m++){
+   const b=el('button','mini'),days=el('div','days');
+   if(y===now&&m===today.getMonth())b.classList.add('now');
+   b.append(el('b','',new Date(y,m,1).toLocaleString('en-US',{month:'short'})));
+   for(let d=1,len=new Date(y,m+1,0).getDate();d<=len;d++){const i=el('i');if(ratio(new Date(y,m,d))===1)i.className='full';days.append(i)}
+   for(let e=new Date(y,m,1).getDay();e>0;e--)days.prepend(el('span'));
+   b.append(days);b.onclick=()=>goTo(y,m);grid.append(b);
+  }
+  box.append(grid);
+ });
+ scrollTo(0,0);
+}
+function draw(){
+
+
+
+ drawGarden();
+ const y=view.getFullYear(),m=view.getMonth(),n=new Date(y,m+1,0).getDate();
+ $('title').textContent=view.toLocaleString('en-US',{month:'long'})+' garden';
+ $('month').textContent=view.toLocaleString('en-US',{month:'long'});
+ $('month').append(el('span','yr',view.getFullYear()));
+ const cal=$('cal');cal.textContent='';
+ ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(w=>cal.append(el('span','wd',w)));for(let i=new Date(y,m,1).getDay();i>0;i--)cal.append(el('span'));
+ let tot=0,cnt=0,perf=0;const pts=[];
+ for(let i=1;i<=n;i++){
+  const d=new Date(y,m,i),r=ratio(d),fut=d>today;
+  const b=el('button',(+d===+sel?'sel':'')+(fut?' fut':''));b.setAttribute('aria-label',key(d)+', '+Math.round(r*100)+'% done');
+  if(r===1)b.innerHTML=flower(P[pick][i%3]);else if(r>0)b.innerHTML=sprout(done(key(d)),onDay(key(d)).length);
+  b.append(el('span','',i));b.onclick=()=>{sel=d;draw()};cal.append(b);
+  if(!fut){cnt++;if(onDay(key(d)).length){pts.push(r);tot+=r;if(r===1)perf++}}
+ }
+ // average starts at the first day with a check-in
+ const first=pts.findIndex(r=>r>0),used=first<0?0:pts.length-first;
+ $('pct').textContent=(used?Math.round(tot/used*100):0)+'%';$('perfect').textContent=perf;
+ // days with nothing planned don't break the streak
+ let s=0,d=new Date(today);
+ for(let i=0;i<1000;i++,d.setDate(d.getDate()-1)){const q=key(d);if(!onDay(q).length)continue;if(done(q))s++;else if(i)break}
+ $('streak').textContent=s;
+ $('dayname').textContent=+sel===+today?'Today':sel.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
+ const k=done(key(sel)),n2=onDay(key(sel)).length,later=sel>today;
+ $('plant').innerHTML=n2?(k===n2?flower(P[pick][0]):sprout(k,n2))+`<div>${k} of ${n2} done${k===n2?', in bloom!':''}</div>`:'<div>Nothing planned for this day yet.</div>';
+ $('when').querySelector('[value=week]').textContent='Every '+sel.toLocaleDateString('en-US',{weekday:'long'});
+ const list=$('list');list.textContent='';
+ onDay(key(sel)).forEach(h=>{
+  const k=key(sel),on=(S.days[k]||[]).includes(h.id),row=el('div','row'),c=el('button','chk',on?'✓':''),t=el('input'),x=el('button','x','×');
+  c.setAttribute('aria-pressed',on);c.setAttribute('aria-label',h.name);c.disabled=!ready||later;
+  c.onclick=()=>{const a=S.days[k]||[];S.days[k]=on?a.filter(i=>i!==h.id):[...a,h.id];saveDay(k);draw()};
+  t.value=h.name;t.id='h-'+h.id;t.maxLength=40;t.disabled=!ready;t.setAttribute('aria-label','Habit name');
+  t.onchange=()=>{h.name=t.value.trim()||h.name;saveHabits();draw()};
+  x.setAttribute('aria-label','Remove '+h.name);x.disabled=!ready;
+  x.onclick=()=>{
+   if(!h.date){delRow=delRow===h.id?null:h.id;draw();return} // repeating: ask which days
+   if(x.textContent==='×'){x.textContent='Sure?';x.style.width='44px';return}
+   S.habits=S.habits.filter(a=>a!==h);saveHabits();draw()};
+  const r=el('button','rep',repeats(h));r.disabled=!ready||!!(h.date||interval(h));r.setAttribute('aria-label','Which days: '+h.name);
+  r.onclick=()=>{openRow=openRow===h.id?null:h.id;draw()};
+  row.append(c,t,r,x);list.append(row);
+  if(delRow===h.id){
+   const ask=el('div','ask'),one=el('button','','Just this day'),after=el('button','','This and all after'),no=el('button','no','Cancel');
+   const finish=()=>{delRow=null;saveHabits();saveDay(k);draw()};
+   one.onclick=()=>{h.skip=[...(h.skip||[]),k];if(on)S.days[k]=S.days[k].filter(i=>i!==h.id);finish()};
+   after.onclick=()=>{ // earlier days keep their history
+    if(!h.from||k>h.from){const p=new Date(sel);p.setDate(p.getDate()-1);h.until=key(p)}else S.habits=S.habits.filter(a=>a!==h);
+    finish()};
+   no.onclick=()=>{delRow=null;draw()};
+   ask.append(one,after,no);list.append(ask);
+  }
+  if(openRow===h.id){
+   const days=el('div','dows');
+   DOW.forEach((name,i)=>{const cur=h.dows||[0,1,2,3,4,5,6],has=cur.includes(i),b=el('button','',name[0]);b.setAttribute('aria-label',name);b.setAttribute('aria-pressed',has);
+    b.onclick=()=>{const next=has?cur.filter(v=>v!==i):[...cur,i].sort();if(!next.length)return;h.dows=next;saveHabits();draw()};days.append(b)});
+   list.append(days);
+  }
+ });
+ // Sunday to Saturday week containing the selected day
+ const start=new Date(sel);start.setDate(start.getDate()-start.getDay());
+ const end=new Date(start);end.setDate(end.getDate()+6);
+ const md=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+ $('weekname').textContent=today>=start&&today<=end?'This week':md(start)+' – '+md(end);
+ // flower row: a bloom for a perfect day, otherwise a circle with the count
+ let g='';
+ for(let i=0;i<7;i++){
+  const d=new Date(start);d.setDate(d.getDate()+i);const k=done(key(d)),x=22+i*46;
+  if(ratio(d)===1)g+=`<g transform="translate(${x} 22) scale(1.1) translate(-15 -15)"><g fill="${P[pick][i%3]}"><circle cx="15" cy="7" r="6"/><circle cx="23" cy="13" r="6"/><circle cx="20" cy="22" r="6"/><circle cx="10" cy="22" r="6"/><circle cx="7" cy="13" r="6"/></g><circle cx="15" cy="15" r="5" fill="#f7dfa0"/></g>`;
+  else g+=`<circle cx="${x}" cy="22" r="17" fill="var(--bg)"/>`+(k?`<text x="${x}" y="26" text-anchor="middle">${k}/${onDay(key(d)).length}</text>`:'');
+  g+=`<text x="${x}" y="56" text-anchor="middle">${'SMTWTFS'[i]}</text>`;
+ }
+ $('chart').innerHTML=`<svg viewBox="0 0 320 62" role="img" aria-label="Flowers and tasks done for each day of the week">${g}</svg>`;
+ const bars=$('bars');bars.textContent='';
+ S.habits.forEach(h=>{
+  let c=0,all=0;for(let i=1;i<=cnt;i++){const q=key(new Date(y,m,i));if(sched(h,q)){all++;if((S.days[q]||[]).includes(h.id))c++}}
+  if(!all)return;
+  const w=el('div','bar'),top=el('div'),p=el('p'),f=el('i');top.append(el('span','',h.name),el('small','',c+' of '+all+' days'));f.style.width=c/all*100+'%';p.append(f);w.append(top,p);bars.append(w);
+ });
+}
+$('tab-t').onclick=()=>{location.hash='tracker';drawGarden()};
+$('tab-g').onclick=()=>{location.hash='my-garden';drawGarden()};
+addEventListener('hashchange',drawGarden);
+$('water').onclick=()=>{
+ for(let i=0;i<24;i++){const d=el('i','drop');d.style.left=(8+Math.random()*84)+'%';d.style.top=(5+Math.random()*25)+'%';d.style.animationDelay=Math.random()*.5+'s';$('scene').append(d);setTimeout(()=>d.remove(),1600)}
+ setTimeout(()=>document.querySelectorAll('.plant').forEach(sway),600);
+ $('about').textContent='Your garden says thank you.';
+};
+// night from 6pm to 6am; tapping the sun or moon previews the other until the next switch
+const isNight=()=>{const h=new Date().getHours();return h>=18||h<6};
+let wasNight=isNight();
+$('scene').classList.toggle('night',wasNight);
+setInterval(()=>{const n=isNight();if(n!==wasNight){wasNight=n;$('scene').classList.toggle('night',n)}},30000);
+$('sun').onclick=()=>$('scene').classList.toggle('night');
+$('fly').onclick=()=>{const f=$('fly');f.style.left=(8+Math.random()*78)+'%';f.style.top=(12+Math.random()*50)+'%'};
+$('prev').onclick=()=>showAll(true);
+// custom frequency: pick any mix of weekdays
+const picked=new Set();let byRate=false; // false = weekdays, true = every n days/weeks/months
+const drawCustom=()=>{const box=$('custom');box.hidden=$('rate').hidden=$('when').value!=='custom';box.textContent='';
+ $('rate').classList.toggle('on',byRate);
+ DOW.forEach((n,i)=>{const b=el('button','',n[0]);b.type='button';b.setAttribute('aria-label',n);b.setAttribute('aria-pressed',!byRate&&picked.has(i));
+  b.onclick=()=>{if(byRate){byRate=false;picked.clear()}picked.has(i)?picked.delete(i):picked.add(i);drawCustom()};box.append(b)})};
+$('num').onfocus=$('num').oninput=$('unit').onchange=()=>{if(!byRate){byRate=true;drawCustom()}};
+$('when').onchange=()=>{if($('when').value==='custom'&&!picked.size)picked.add(sel.getDay());drawCustom()};
+$('add').onsubmit=e=>{e.preventDefault();const v=$('new').value.trim();if(!v||!ready)return;const h={id:'h'+Date.now().toString(36),name:v},k=key(sel),how=$('when').value;
+ const n=Math.floor(+$('num').value);
+ if(how==='custom'&&(byRate?!(n>=1&&n<=365):!picked.size)){$(byRate?'num':'custom').scrollIntoView({block:'center'});return}
+ if(how==='once')h.date=k;else{h.from=k;if(how==='week')h.dows=[sel.getDay()];if(how==='custom'){if(byRate)h.every={n,u:$('unit').value};else h.dows=[...picked].sort()}}
+ S.habits.push(h);$('new').value='';saveHabits();draw()};
+async function start(){
+ draw();
+ try{
+  if(window.claude){db=await claude.use('db');const u=await claude.use('user');const id=u&&await u.id();if(db&&id)base='data/users/'+id+'/';else db=null}
+  if(db){
+   const q=await db.collection(base.slice(0,-1)).get();
+   q.docs.forEach(s=>{const d=s.data();if(s.id==='habits')S.habits=d.list.map(h=>({...h}));else if(s.id==='theme'){}else if(s.id==='unlocked')unlocked=d.months.slice();else if(s.id==='garden')spots={...d.spots};else Object.assign(S.days,d.days)});
+   $('note').textContent='Your check-ins save automatically.';
+  }else{
+   try{const o=JSON.parse(localStorage.getItem('habits-fresh'));if(o){S=o;unlocked=S.unlocked||[];spots=S.spots||{}}}catch(e){}
+   $('note').textContent='Saving in this browser only.';
+  }
+  ready=true;draw();
+ }catch(e){$('note').textContent='Couldn’t load your check-ins. Close and reopen the page.'}
+}
+start();
+const season=['winter','spring','summer','fall'][Math.floor((today.getMonth()+1)%12/3)];
+$('scene').classList.add(season);
+for(let i=0;i<14;i++){const f=el('i','flake');f.style.left=(i*37%100)+'%';f.style.animationDuration=(7+i%5)+'s';f.style.animationDelay=-(i*1.3)+'s';$('scene').append(f)}
+// swipe either way for ever: the scenery carries on, each flower stays where it was planted
+let grab=null,speed=0,glide=0;
+const stroll=d=>{off+=d;document.querySelectorAll('.plant').forEach(p=>p.place());const bg=$('decor');if(bg){bg.style.backgroundSize=loop()/2+'px 100%';bg.style.backgroundPositionX=-off+'px'}};
+$('pan').onpointerdown=e=>{cancelAnimationFrame(glide);speed=0;if(!e.target.closest('.plant'))grab={x:e.clientX,t:e.timeStamp}};
+addEventListener('pointermove',e=>{if(!grab)return;const d=grab.x-e.clientX;speed=d/Math.max(1,e.timeStamp-grab.t)*16;grab={x:e.clientX,t:e.timeStamp};stroll(d)});
+addEventListener('pointerup',e=>{if(!grab)return;if(e.timeStamp-grab.t>80)speed=0;grab=null;
+ const coast=()=>{if(Math.abs(speed)<.5)return;stroll(speed);speed*=.94;glide=requestAnimationFrame(coast)};
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)coast()});
+addEventListener('pointercancel',()=>grab=null);
+const settle=()=>requestAnimationFrame(()=>{off=(loop()-loop()/LOOP)/2;stroll(0)});
+addEventListener('hashchange',settle);$('tab-g').addEventListener('click',settle);addEventListener('resize',settle);settle();
+// garden scenery: hills, fence, bushes and a stone path, repeating as you swipe
+function scenery(){
+ const [hill,lawn,bush]={winter:['#aec5ae','#c4d6b4','#7f9b7c'],spring:['#b7cfa0','#c6daa8','#86a472'],summer:['#a3bd86','#b4cb8d','#6f9160'],fall:['#cdb58a','#d8c194','#a98a5c']}[season];
+ const snow=season==='winter';
+ let g=`<path d="M0 205Q60 150 130 185T260 172T392 205V260H0Z" fill="${hill}"/>`;
+ for(let x=8;x<392;x+=28)g+=`<path d="M${x} 250V207l7-9 7 9v43z" fill="#f6efe6"/>`+(snow?`<path d="M${x-1} 208l8-11 8 11q-8-3-16 0z" fill="#fff"/>`:'');
+ g+=`<path d="M0 216h392M0 236h392" stroke="#e6dacb" stroke-width="5"/><path d="M0 243Q98 232 196 243T392 243V500H0Z" fill="${lawn}"/>`;
+ [[46,246,1],[158,244,.7],[338,248,.85]].forEach(([x,y,k])=>g+=`<g transform="translate(${x} ${y}) scale(${k})"><circle cx="-20" cy="0" r="17" fill="${bush}"/><circle cx="20" cy="0" r="17" fill="${bush}"/><circle cy="-10" r="23" fill="${bush}"/>`+[[-22,-4],[-4,-20],[14,-6],[24,4],[-8,2]].map(([a,b],n)=>`<circle cx="${a}" cy="${b}" r="3.5" fill="${snow?'#b85c68':['#d9a3ab','#f3e3c0','#b9a5c4'][n%3]}"/>`).join('')+'</g>');
+ const d=el('div');d.id='decor';
+ d.style.backgroundImage=`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='392' height='500' viewBox='0 0 392 500' preserveAspectRatio='none'>${g.replace(/"/g,"'")}</svg>`)}")`;
+ $('world').prepend(d);
+}
+scenery();settle();
+// swipe the calendar to change month: left for the next one, right for the one before
+const calCard=document.querySelector('.garden');let from=null,swiped=false;
+calCard.addEventListener('pointerdown',e=>{from=[e.clientX,e.clientY];swiped=false});
+calCard.addEventListener('pointerup',e=>{if(!from)return;const dx=e.clientX-from[0],dy=e.clientY-from[1];from=null;
+ if(Math.abs(dx)<50||Math.abs(dx)<Math.abs(dy)*1.5)return;
+ swiped=true;const step=dx<0?1:-1;goTo(view.getFullYear(),view.getMonth()+step); // Date rolls over the year
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)calCard.animate([{transform:`translateX(${step*40}px)`,opacity:.3},{transform:'none',opacity:1}],{duration:220,easing:'ease-out'})});
+calCard.addEventListener('pointercancel',()=>from=null);
+calCard.addEventListener('click',e=>{if(swiped){e.stopPropagation();e.preventDefault();swiped=false}},true);
+</script></body></html>

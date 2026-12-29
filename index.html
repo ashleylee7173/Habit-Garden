@@ -49,7 +49,7 @@ nav{display:flex;gap:6px;background:var(--soft);border-radius:999px;padding:4px}
 #memory .go{width:100%;margin-top:10px;background:var(--soft);border-radius:999px;padding:9px;font-weight:700}#all{display:flex;flex-direction:column;gap:10px}#all h2{margin-top:6px}.back{align-self:center;background:var(--card);border-radius:999px;padding:8px 18px;font-weight:700}
 .months{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.mini{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;background:var(--card);border:1px solid var(--line);border-radius:36px 36px 12px 12px;padding:10px 8px}.mini.now{border:2px solid var(--ink)}.mini b{display:block;margin-bottom:6px}
 .days{display:grid;grid-template-columns:repeat(7,1fr);gap:3px 2px;justify-items:center;align-content:start;min-height:45px}.days i{width:6px;height:6px;border-radius:50%;background:#dcc4c7}.days i.full{background:#a86f55}
-#years{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}#years button{padding:6px 18px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-weight:700}#years button[aria-pressed="true"]{background:var(--accent);color:var(--on)}.yr{display:block;font:700 12px var(--d);letter-spacing:3px;color:var(--mute)}#gall{display:flex;flex-direction:column;gap:10px}#gall[hidden]{display:none}#decor{position:absolute;inset:0;pointer-events:none;transition:filter .8s}#scene[class] #world::after,#scene #world::after{display:none}#scene.night #decor{filter:brightness(.58) saturate(1.35)}.ask{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;padding:0 0 10px}.ask button{padding:7px 12px;border-radius:999px;background:var(--soft);font-size:13px;font-weight:700}.ask button.no{background:none;color:var(--mute)}.garden{touch-action:pan-y;user-select:none;-webkit-user-select:none}#memory b{display:block;margin-bottom:4px}#memory p{margin:2px 0;color:var(--mute);font-size:14px}
+#years{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}#years button{padding:6px 18px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-weight:700}#years button[aria-pressed="true"]{background:var(--accent);color:var(--on)}.yr{display:block;font:700 12px var(--d);letter-spacing:3px;color:var(--mute)}#gall{display:flex;flex-direction:column;gap:10px}#gall[hidden]{display:none}#decor{position:absolute;inset:0;pointer-events:none;transition:filter .8s}#scene[class] #world::after,#scene #world::after{display:none}#scene.night #decor{filter:brightness(.58) saturate(1.35)}.ask{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;padding:0 0 10px}.ask button{padding:7px 12px;border-radius:999px;background:var(--soft);font-size:13px;font-weight:700}.ask button.no{background:none;color:var(--mute)}.garden{touch-action:pan-y;user-select:none;-webkit-user-select:none}.list .row,#list .row{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.row.lift{position:relative;z-index:2;background:var(--card);box-shadow:0 4px 12px rgba(0,0,0,.14);border-radius:10px}#memory b{display:block;margin-bottom:4px}#memory p{margin:2px 0;color:var(--mute);font-size:14px}
 #scene{transition:background .8s}#scene.night{background:#453f60}#scene.night #world::after{background:#56665a}#scene.night .plant path[stroke="#77875a"]{stroke:#b5c98c}#scene.night .plant ellipse[fill="#8a9a6b"]{fill:#c5d69f}#scene.night .plant circle[fill="#9aa878"]{fill:#d8e6b6}#scene.night .sun{background:#f4f1e4;box-shadow:inset -12px -4px 0 #cfc9d8}
 #pan{position:absolute;inset:0;z-index:1;overflow:hidden;touch-action:pan-y;cursor:grab}#world{position:relative;width:100%;height:100%}#plots{position:absolute;inset:0;z-index:1}
 .plant{filter:drop-shadow(0 3px 2px rgba(40,50,30,.25));position:absolute;width:64px;height:88px;margin:-88px 0 0 -32px;touch-action:none;cursor:grab;transform-origin:50% 100%}
@@ -230,6 +230,29 @@ function showAll(on){
  });
  scrollTo(0,0);
 }
+// hold a habit, then drag it; the other rows step around it and the order is saved
+function reorder(row){
+ let timer=0,on=false,x0=0,y0=0,startY=0,moved=false;
+ const begin=()=>{on=moved=true;openRow=delRow=null;const t=row.getBoundingClientRect().top;$('list').querySelectorAll('.ask,.dows').forEach(n=>n.remove());startY=y0+row.getBoundingClientRect().top-t;row.classList.add('lift');if(navigator.vibrate)navigator.vibrate(10)};
+ const down=(x,y)=>{x0=x;y0=y;moved=false;clearTimeout(timer);timer=setTimeout(begin,350)};
+ const move=(x,y,e)=>{if(!on){if(Math.hypot(x-x0,y-y0)>8)clearTimeout(timer);return}
+  if(e.cancelable)e.preventDefault();
+  const prev=row.previousElementSibling,next=row.nextElementSibling,d=y-startY,top=row.offsetTop;
+  if(prev&&d<-prev.offsetHeight/2)row.after(prev);else if(next&&d>next.offsetHeight/2)row.before(next);
+  startY+=row.offsetTop-top;row.style.transform=`translateY(${y-startY}px)`};
+ const up=()=>{clearTimeout(timer);if(!on)return;on=false;
+  const ids=[...$('list').querySelectorAll('.row')].map(r=>r.dataset.id),shown=ids.map(id=>S.habits.find(h=>h.id===id));
+  let i=0;S.habits=S.habits.map(h=>ids.includes(h.id)?shown[i++]:h); // habits from other days keep their places
+  saveHabits();setTimeout(draw,0)};
+ row.addEventListener('touchstart',e=>down(e.touches[0].clientX,e.touches[0].clientY),{passive:true});
+ row.addEventListener('touchmove',e=>move(e.touches[0].clientX,e.touches[0].clientY,e),{passive:false});
+ row.addEventListener('touchend',e=>{if(on&&e.cancelable)e.preventDefault();up()});row.addEventListener('touchcancel',up);
+ row.addEventListener('mousedown',e=>{if(e.button)return;down(e.clientX,e.clientY);
+  const mm=ev=>move(ev.clientX,ev.clientY,ev),mu=()=>{removeEventListener('mousemove',mm);removeEventListener('mouseup',mu);up()};
+  addEventListener('mousemove',mm);addEventListener('mouseup',mu)});
+ row.addEventListener('click',e=>{if(moved){moved=false;e.preventDefault();e.stopPropagation()}},true); // letting go never ticks or deletes
+ row.addEventListener('contextmenu',e=>e.preventDefault());
+}
 function draw(){
 
 
@@ -274,6 +297,7 @@ function draw(){
    S.habits=S.habits.filter(a=>a!==h);saveHabits();draw()};
   const r=el('button','rep',repeats(h));r.disabled=!ready||!!(h.date||interval(h));r.setAttribute('aria-label','Which days: '+h.name);
   r.onclick=()=>{openRow=openRow===h.id?null:h.id;draw()};
+  if(ready)reorder(row);row.dataset.id=h.id;
   row.append(c,t,r,x);list.append(row);
   if(delRow===h.id){
    const ask=el('div','ask'),one=el('button','','Just this day'),after=el('button','','This and all after'),no=el('button','no','Cancel');
